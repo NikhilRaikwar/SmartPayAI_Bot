@@ -44,6 +44,7 @@ class TelegramService {
     this.bot.onText(/\/history/, this.handlePaymentHistory.bind(this));
     this.bot.onText(/\/stats/, this.handlePaymentStats.bind(this));
     this.bot.onText(/\/insights/, this.handlePaymentInsights.bind(this));
+    this.bot.onText(/\/setup/, this.handleSetupHelp.bind(this));
     
     // Handle photo uploads
     this.bot.on('photo', this.handlePhotoUpload.bind(this));
@@ -54,7 +55,7 @@ class TelegramService {
 
   async handleStart(msg) {
     const chatId = msg.chat.id;
-    const message = `🤖 Welcome to AI-Powered Invoice & Payment Bot!\n\n💰 Wallet Commands:\n/createWallet - Create a wallet\n/address - Get wallet address\n/balance - Check USDC balance\n/send <address> <amount> - Send USDC\n/network <network> - Switch network\n/networks - List available networks\n\n🧾 AI Invoice Features:\n/invoice - Upload invoice for AI processing\n📷 Send photo - AI extracts payment details\n/history - View payment history\n/stats - Payment statistics\n/insights - AI payment insights\n\n💡 Simply send a photo of any invoice or receipt to get started!`;
+    const message = `🤖 Welcome to AI-Powered Invoice & Payment Bot!\n\n💰 Wallet Commands:\n/createWallet - Create a wallet\n/address - Get wallet address\n/balance - Check USDC balance\n/send <address> <amount> - Send USDC\n/network <network> - Switch network\n/networks - List available networks\n\n🧾 AI Invoice Features:\n/invoice - Upload invoice for AI processing\n📷 Send photo - AI extracts payment details\n/history - View payment history\n/stats - Payment statistics\n/insights - AI payment insights\n\n🔧 Setup & Help:\n/setup - Setup and API key help\n\n💡 Simply send a photo of any invoice or receipt to get started!`;
     await this.bot.sendMessage(chatId, message);
   }
 
@@ -136,14 +137,21 @@ class TelegramService {
       );
     } catch (error) {
       console.error("Wallet creation error:", error);
-      const errorMessage =
-        error.response?.data?.message ||
-        error.message ||
-        "Unknown error occurred";
-      await this.bot.sendMessage(
-        chatId,
-        `❌ Error creating wallet: ${errorMessage}\nPlease try again later.`,
-      );
+      
+      let userMessage = "❌ Error creating wallet: ";
+      
+      if (error.message.includes("Malformed API key")) {
+        userMessage += "Invalid Circle API key format. Please contact the administrator to update the API key configuration.\n\nUse /setup for more information about API key requirements.";
+      } else if (error.message.includes("401")) {
+        userMessage += "Authentication failed with Circle API. The API key may be invalid or the Entity Secret may not be registered.\n\nUse /setup for help with configuration.";
+      } else if (error.message.includes("Invalid Circle API key format")) {
+        userMessage += "The Circle API key is not in the correct format. Please contact the administrator.\n\nUse /setup for more information.";
+      } else {
+        const errorMessage = error.response?.data?.message || error.message || "Unknown error occurred";
+        userMessage += errorMessage + "\n\nPlease try again later or use /setup for help.";
+      }
+      
+      await this.bot.sendMessage(chatId, userMessage);
     }
   }
 
@@ -545,6 +553,29 @@ class TelegramService {
       console.error('Error generating payment insights:', error);
       await this.bot.sendMessage(chatId, "❌ Error generating payment insights.");
     }
+  }
+
+  async handleSetupHelp(msg) {
+    const chatId = msg.chat.id;
+    
+    const CircleSetup = require("../utils/setupCircle.js");
+    const setupMessage = `🔧 Setup & Configuration Help\n\n` +
+      `If you're experiencing issues with wallet creation or Circle API, here's what you need to know:\n\n` +
+      CircleSetup.getApiKeyInstructions() + 
+      `\n📝 Entity Secret:\n` +
+      `Your Entity Secret should be a 32-byte hex string (64 characters).\n\n` +
+      `❓ Common Issues:\n` +
+      `• "Malformed API key" - Your API key needs the new format with colons\n` +
+      `• "401 Unauthorized" - API key or Entity Secret not properly registered\n` +
+      `• "Entity Secret not registered" - Run registration process in Circle Console\n\n` +
+      `🛠️ Next Steps:\n` +
+      `1. Get properly formatted API key from Circle Console\n` +
+      `2. Generate and register Entity Secret\n` +
+      `3. Update your bot's environment variables\n` +
+      `4. Try /createWallet again\n\n` +
+      `💡 This bot uses Circle's latest Developer-Controlled Wallets SDK which requires the new API key format introduced in May 2023.`;
+    
+    await this.bot.sendMessage(chatId, setupMessage);
   }
 }
 

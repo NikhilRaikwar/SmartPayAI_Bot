@@ -6,6 +6,7 @@ const {
 const config = require("../config/index.js");
 const networkService = require("./networkService");
 const CCTP = require("../config/cctp.js");
+const CircleSetup = require("../utils/setupCircle.js");
 
 /**
  * CircleService class handles all Circle API interactions including wallet management,
@@ -20,6 +21,14 @@ class CircleService {
     if (!config?.circle?.apiKey || !config?.circle?.entitySecret) {
       throw new Error("Circle API key or entity secret is missing");
     }
+    
+    // Validate API key format
+    if (!CircleSetup.validateApiKeyFormat(config.circle.apiKey)) {
+      console.error("❌ Invalid Circle API key format!");
+      console.log(CircleSetup.getApiKeyInstructions());
+      throw new Error("Invalid Circle API key format. Please check the format and try again.");
+    }
+    
     this.walletSDK = null;
     this.bot = bot;
   }
