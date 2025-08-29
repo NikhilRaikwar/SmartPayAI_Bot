@@ -5,6 +5,7 @@ const {
 } = require("@circle-fin/developer-controlled-wallets");
 const config = require("../config/index.js");
 const networkService = require("./networkService");
+const CCTP = require("../config/cctp.js");
 
 /**
  * CircleService class handles all Circle API interactions including wallet management,
